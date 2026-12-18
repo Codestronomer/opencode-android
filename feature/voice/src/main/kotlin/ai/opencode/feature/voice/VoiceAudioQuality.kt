@@ -66,7 +66,7 @@ class VoiceAudioQuality(private val clock: Clock = dependency(Clock)) {
         private fun ms(duration: Duration) = duration.inWholeNanoseconds / 1e6
         private fun pct(values: List<Double>, p: Double): Int = if (values.isEmpty()) 0 else values.sorted()[((values.size - 1) * p).toInt()].roundToInt()
         fun route(manager: AudioManager = dependency(AppContext).getSystemService(AudioManager::class.java)): String {
-            val device = manager.communicationDevice
+            val device = manager.communicationDeviceCompat()
             // Device product names can expose personal names: record only type and rates.
             return listOfNotNull("route in/out: ${device?.type ?: "none"}", "hw ${device?.sampleRates?.joinToString() ?: "unknown"} Hz",
                 "io buffer ${manager.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER) ?: "unknown"} frames", "mode ${manager.mode}",

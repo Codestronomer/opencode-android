@@ -95,6 +95,7 @@ internal object SystemSearchIndex {
         "${SystemAction.URL_SCHEME}://session/${encode(sessionID)}?server=${encode(serverKey)}"
 
     /** Titles and project names only. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     internal fun document(session: SessionDirectory.Session, serverKey: String): GenericDocument {
         val url = url(serverKey, session.id)
         val open = GenericDocument.Builder<GenericDocument.Builder<*>>(serverKey, "${identifier(serverKey, session.id)}#open", POTENTIAL_ACTION)
@@ -109,6 +110,7 @@ internal object SystemSearchIndex {
             .build()
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private suspend fun session(context: Context): AppSearchSession? {
         session?.let { return it }
         val manager = context.getSystemService(AppSearchManager::class.java) ?: return null
@@ -122,7 +124,7 @@ internal object SystemSearchIndex {
             return null
         }
         val schema = suspendCancellableCoroutine { continuation ->
-            opened.setSchema(schemaRequest, executor, executor) { result -> continuation.resume(result) }
+            opened.setSchema(schemaRequest(), executor, executor) { result -> continuation.resume(result) }
         }
         if (!schema.isSuccess) {
             AppLog.app.debug { "System search schema rejected code=${schema.resultCode}" }
@@ -133,7 +135,8 @@ internal object SystemSearchIndex {
         return opened
     }
 
-    private val schemaRequest: SetSchemaRequest by lazy {
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun schemaRequest(): SetSchemaRequest {
         fun string(name: String, indexed: Boolean, repeated: Boolean = false) =
             AppSearchSchema.StringPropertyConfig.Builder(name)
                 .setCardinality(if (repeated) AppSearchSchema.PropertyConfig.CARDINALITY_REPEATED else AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
@@ -166,9 +169,10 @@ internal object SystemSearchIndex {
             .build()
         // Displayed by the system is the default; incompatible changes from an earlier build
         // drop the old documents, which the next publish indexes again.
-        SetSchemaRequest.Builder().addSchemas(thing, action).setForceOverride(true).build()
+        return SetSchemaRequest.Builder().addSchemas(thing, action).setForceOverride(true).build()
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private suspend fun batch(what: String, call: (BatchResultCallback<String, Void>) -> Unit) {
         val failures = suspendCancellableCoroutine { continuation ->
             call(object : BatchResultCallback<String, Void> {

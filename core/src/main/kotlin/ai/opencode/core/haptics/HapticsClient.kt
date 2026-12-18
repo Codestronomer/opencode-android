@@ -8,6 +8,7 @@ import ai.opencode.core.diagnostics.LabMarks
 import ai.opencode.core.log.AppLog
 import android.media.AudioManager
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.VibrationEffect.Composition
 import android.os.Vibrator
@@ -88,8 +89,7 @@ fun <T> HapticEffect(haptic: Haptic, trigger: T, condition: (old: T, new: T) -> 
  */
 internal class LiveHaptics(context: Context) {
     private val context = context.applicationContext
-    private val vibrator: Vibrator =
-        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+    private val vibrator: Vibrator = defaultVibrator(context)
     private val primitives = vibrator.areAllPrimitivesSupported(
         Composition.PRIMITIVE_CLICK,
         Composition.PRIMITIVE_TICK,
@@ -193,3 +193,15 @@ object AudioSessionHaptics {
             " allow=${if (audio.allowsHaptics) 1 else 0} dictating=${if (audio.dictating) 1 else 0}" +
             " call=${if (callActive) 1 else 0} other=${if (audio.otherAudio) 1 else 0}"
 }
+
+/**
+ * The device's default vibrator. `VibratorManager` is API 31; below it the legacy
+ * `VIBRATOR_SERVICE` is the same default vibrator.
+ */
+fun defaultVibrator(context: Context): Vibrator =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.getSystemService(VibratorManager::class.java).defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    }

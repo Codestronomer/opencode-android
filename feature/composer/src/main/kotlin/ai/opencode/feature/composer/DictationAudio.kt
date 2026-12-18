@@ -1,5 +1,6 @@
 package ai.opencode.feature.composer
 
+import ai.opencode.core.audio.addOnModeChangedListenerCompat
 import ai.opencode.core.dependencies.AppContext
 import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.core.dependencies.dependency
@@ -803,7 +804,7 @@ private object LiveDictationAudioEvents {
             }
         }, main)
         // A call taking the audio.
-        audioManager.addOnModeChangedListener(Executor(main::post)) { mode ->
+        audioManager.addOnModeChangedListenerCompat(Executor(main::post)) { mode ->
             if (isCallMode(mode)) handler(DictationAudioEvent.InterruptionBegan)
         }
         // Devices coming and going.
@@ -896,10 +897,9 @@ object LiveCapture {
             if (previous != null && id != previous) onEvent(DictationCaptureEvent.Interrupted)
         }
         record.addOnRoutingChangedListener(routing, main)
-        val modes = AudioManager.OnModeChangedListener { mode ->
+        val modes = audioManager.addOnModeChangedListenerCompat(Executor(main::post)) { mode ->
             if (LiveDictationAudioEvents.isCallMode(mode)) onEvent(DictationCaptureEvent.Interrupted)
         }
-        audioManager.addOnModeChangedListener(Executor(main::post), modes)
         val recordings = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
                 val mine = configs.firstOrNull { it.clientAudioSessionId == record.audioSessionId } ?: return
@@ -916,7 +916,7 @@ object LiveCapture {
             },
             removeObservers = {
                 record.removeOnRoutingChangedListener(routing)
-                audioManager.removeOnModeChangedListener(modes)
+                modes?.close()
                 audioManager.unregisterAudioRecordingCallback(recordings)
             },
         )

@@ -1,6 +1,7 @@
 package ai.opencode.core.sound
 
 import ai.opencode.core.R
+import ai.opencode.core.audio.addOnModeChangedListenerCompat
 import ai.opencode.core.dependencies.AppContext
 import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.core.dependencies.dependency
@@ -18,6 +19,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import java.util.concurrent.Executor
 
 /**
  * Whether no call, dictation or media holds the audio session. The app installs the owner from
@@ -237,7 +239,7 @@ class SoundEffectsPlayback(
                 override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) =
                     center.post(SoundEffectsEvent.RouteChange())
             }, handler)
-            audioManager.addOnModeChangedListener(handler::post) { mode ->
+            audioManager.addOnModeChangedListenerCompat(Executor { handler.post(it) }) { mode ->
                 center.post(SoundEffectsEvent.Interruption(began = mode != AudioManager.MODE_NORMAL))
             }
             return playback

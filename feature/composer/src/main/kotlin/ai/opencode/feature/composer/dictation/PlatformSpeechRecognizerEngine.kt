@@ -78,7 +78,7 @@ private class SpeechSetup(private val context: Context) {
         val (language, onDevice, isInstallFallback) = setup(install)
         return withContext(Dispatchers.Main) {
             val recognizer = if (onDevice) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                createOnDeviceRecognizer()
             } else {
                 SpeechRecognizer.createSpeechRecognizer(context)
             }
@@ -86,13 +86,24 @@ private class SpeechSetup(private val context: Context) {
         }
     }
 
+    /** On-device recognition is API 31; below it the online recognizer stands in. */
+    private fun createOnDeviceRecognizer(): SpeechRecognizer =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }
+
+    private fun isOnDeviceRecognitionAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
     /**
      * One shared resolution and install: every load joins the one under way. A
      * failure isn't kept, so a later attempt retries.
      */
     private suspend fun setup(install: Boolean): Language = mutex.withLock {
         resolved?.let { return it }
-        val onDevice = withContext(Dispatchers.Main) { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
+        val onDevice = withContext(Dispatchers.Main) { isOnDeviceRecognitionAvailable() }
         val available = withContext(Dispatchers.Main) { SpeechRecognizer.isRecognitionAvailable(context) }
         if (!onDevice && !available) throw DictationError.LocaleUnsupported()
         val support = withTimeoutOrNull(INSTALL_WAIT) { support(onDevice) }
@@ -114,7 +125,7 @@ private class SpeechSetup(private val context: Context) {
     private suspend fun support(onDevice: Boolean): SpeechSupport? = withContext(Dispatchers.Main) {
         // Android 12 has no support check at all: nil says so, and dictation tries the recognizer.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@withContext null
-        val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
+        val recognizer = if (onDevice) createOnDeviceRecognizer() else SpeechRecognizer.createSpeechRecognizer(context)
         try {
             val recognitionSupport = suspendCancellableCoroutine<RecognitionSupport?> { continuation ->
                 recognizer.checkRecognitionSupport(

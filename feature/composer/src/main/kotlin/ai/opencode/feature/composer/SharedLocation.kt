@@ -378,7 +378,7 @@ private object LiveLocation {
         return location
     }
 
-    @Suppress("MissingPermission") // Checked in current().
+    @Suppress("MissingPermission", "DEPRECATION") // Permission checked in current(); classic updates are the pre-31 fallback.
     private fun updates(context: Context, manager: LocationManager) = callbackFlow {
         val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .filter { it in manager.allProviders && manager.isProviderEnabled(it) }
@@ -387,10 +387,17 @@ private object LiveLocation {
             return@callbackFlow
         }
         val listener = LocationListener { trySend(it) }
-        val request = LocationRequest.Builder(1_000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
-        val executor: Executor = context.mainExecutor
-        for (provider in providers) {
-            runCatching { manager.requestLocationUpdates(provider, request, executor, listener) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val request = LocationRequest.Builder(1_000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+            val executor: Executor = context.mainExecutor
+            for (provider in providers) {
+                runCatching { manager.requestLocationUpdates(provider, request, executor, listener) }
+            }
+        } else {
+            // The LocationRequest builder is API 31; below it the classic interval overload.
+            for (provider in providers) {
+                runCatching { manager.requestLocationUpdates(provider, 1_000L, 0f, listener, context.mainLooper) }
+            }
         }
         awaitClose { manager.removeUpdates(listener) }
     }
